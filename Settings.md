@@ -1,0 +1,14 @@
+# Settings
+
+Stored in `user://gitot_settings.cfg` (non-sensitive values only).
+
+| Key | Default | Effect |
+|---|---|---|
+| `large_file_mb` | 50 | Blocks staging files above this size. `0` disables the guard. LFS-tracked files are exempt when LFS is ready. |
+| `network_timeout_sec` | 120 | Timeout for network commands (push, pull, fetch, LFS pull). Raise it for big assets. |
+| `max_stashes` | 10 | Shelf cap (1-50). Stash is disabled when full; entries are never auto-deleted. |
+| `confirm_push` | true | Ask before pushing. |
+| `confirm_create_branch` | true | Ask before creating a branch. |
+| `auto_refresh_on_focus` | true | Refresh status when the editor regains focus. |
+| `github_issues_enabled` | true | Turn off to unload the Issues Tracker completely. |
+| `lfs_note_visible` | true | Shows the notes at the bottom of the LFS panel (toggled by its **Info** button). |
