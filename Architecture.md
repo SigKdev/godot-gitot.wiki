@@ -1,0 +1,84 @@
+# Architecture
+
+`core/` holds git and GitHub logic, `ui/` holds presentation only. Modules talk through signals. The engine has no knowledge of the UI, and the UI never calls `OS.execute()`.
+
+## Core flow
+```
+UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
+                |                              |
+        command_completed(context) <-----------+
+                |
+        GitotResultRouter -> domain handlers -> panels (head_moved, stash_popped, file_restored)
+```
+
+| Module | Role |
+|---|---|
+| `GitEngine` | Command API. Emits `command_completed` with a per-call context. Delegates execution to `GitRunner`. |
+| `GitRunner` | Process execution: worker threads, 120 s timeout, shell redirect, write lock. No git-domain knowledge. Enforces `SHELL_SAFE_PATTERN` on network args. |
+| `GitSyncOrchestrator` | push -> create tag -> push tag. `plan_push()` returns `NORMAL`, `FORCE_CONFIRM` or `BLOCKED_BEHIND` from ahead/behind counts (no git call). |
+| `Git*Parser` | Static parsers (status, diff, log, stash, branch, LFS). Custom `\x1f`-delimited formats. |
+| `GitLfs` | Facade for LFS state, track/untrack, pull, prune. Typed signals. |
+| `GithubAuth` / `GithubApi` / `GithubIssueParser` | PAT storage, authenticated REST wrapper, issue JSON normalization. |
+| `GitotSettings` / `GitotLogger` | Settings storage, central log with capped history. |
+
+## UI
+- `gitot_dock` is the shell. Each fold (status tree, branches, shelf, history, tags, settings, console) is its own script.
+- Bottom panels: Diff viewer, LFS. Main-screen tab: Issues.
+- `gitot_result_router` routes results to handlers so the dock stays thin.
+
+## Design rules
+- Signals up, calls down. Static typing everywhere.
+- Never run git from UI scripts. Never build shell strings from unchecked input.
+- Stale-result guards (latest-wins) for async diffs.
+
+Generated class docs are in `docs/doctool`. More internals: [[Implementation Details]].
+
+## Directory tree
+
+```
+addons/gitot/
+├── plugin.cfg										# Plugin manifest (name, version, entry script)
+├── gitot.gd										# EditorPlugin entry point; lifecycle, wiring, main-screen tab registration
+├── core/
+│   ├── git_engine.gd								# Command API + command_completed signal (per-call context); delegates execution to GitRunner
+│   ├── git_runner.gd								# Process execution: worker threads, timeouts, shell redirect, write lock (no git-domain knowledge)
+│   ├── git_sync_orchestrator.gd					# push → create-tag → push-tag state machine; plan_push() picks normal / force-confirm / blocked
+│   ├── git_branch_parser.gd						# Parses `git branch -a --format=...` (BRANCH_LIST_FORMAT) into local/remote branch entries
+│   ├── git_status_parser.gd						# Parses `git status --porcelain=v2`
+│   ├── git_diff_parser.gd							# Parses `git diff -U0/-U3` hunks + `--name-status` output
+│   ├── git_log_parser.gd							# Parses `git log` (custom \x1f-delimited) into commit entries
+│   ├── git_stash_parser.gd							# Parses `git stash list` (custom \x1f-delimited) into stash entries
+│   ├── git_path.gd									# Decodes git's quoted (escaped) paths to UTF-8
+│   ├── git_lfs.gd									# GitLfs facade: state detection, track/untrack, pull, prune; typed signals
+│   ├── git_lfs_parser.gd							# Parses `git lfs ls-files --json` + LFS patterns from .gitattributes; merge_scopes(), summarize() stats
+│   ├── github_auth.gd								# PAT storage (user://gitot_auth.cfg, plaintext)
+│   ├── github_api.gd								# Authenticated HTTPRequest wrapper for GitHub REST API
+│   ├── github_issue_parser.gd						# Normalizes raw GitHub issue JSON (type/priority/labels/branch-name slug)
+│   ├── gitot_settings.gd							# GitotSettings; settings storage (user://gitot_settings.cfg)
+│   └── gitot_logger.gd								# GitotLogger; centralized print wrapper, capped history + UI listener
+└── ui/
+    ├── gitot_dock.tscn / gitot_dock.gd				# Local Git dock UI shell (wiring, commit/push/pull handlers)
+    ├── gitot_result_router.gd						# Routes command_completed results to domain handlers; emits head_moved / stash_popped / file_restored
+    ├── gitot_status_tree.gd						# Staged/unstaged file trees: population, staging, bulk actions, size guard
+    ├── gitot_log_panel.gd							# Commit history fold: Tree population, filters, commit_selected signal
+	├── gitot_stash_panel.gd						# Shelf fold: stash list Tree, Stash/Pop/Drop, cap, drop confirm
+    ├── gitot_ui.gd									# Shared UI helpers: icons (incl. white), title-bar buttons, busy state, sync symbols/counts/tooltips, push tooltip
+    ├── gitot_commit_files_list.gd					# Changed-files ItemList for one commit; pure UI
+    ├── gitot_commit_log_diff.gd					# Commit-mode flow (history → file list → diff); latest-wins gate + size cap
+    ├── gitot_branch_panel.gd						# Branch list fold: Tree, switch/track on double-click, Fetch button, title-bar sync status
+	├── gitot_branch_creator.gd						# Inline create-branch row (+ toggle), confirmation gate
+	├── gitot_branch_deleter.gd						# Delete-branch / Delete-on-origin buttons and confirmations
+    ├── gitot_status_panel.gd						# Compact repo-state summary (owner/repo, branch, scope)
+	├── gitot_diff_gutter.gd						# Script editor gutter coloring + click-to-diff (hunk_clicked signal)
+    ├── gitot_tag_panel.gd							# Tag-versioning UI: toggles, version-tag formatting, tag resolution
+    ├── gitot_settings_panel.gd						# Settings panel UI; reads/writes GitotSettings directly
+	├── gitot_log_console.gd						# Live console view backfilling GitotLogger.log_history; owns the Info menu (Reflog, Repo size, Copy/Clear log)
+    ├── github_issue_list.gd						# Issue Tree: population, header-click sort, filter integration
+    ├── github_issue_filter.gd						# Type/Priority/Label dropdowns + AND-match rule
+	├── github_panel.tscn / github_panel.gd			# GitHub Issues Tracker Board, main-screen tab, owns GithubApi
+    ├── issue_detail.tscn / issue_detail.gd			# Selected-issue detail: header, actions, branch creation, body
+	├── gitot_lfs_panel.tscn / gitot_lfs_panel.gd		# "Gitot LFS" bottom panel: dashboard (state, stats, patterns, actions) + files tree, setup guide
+    ├── gitot_diff_panel.tscn / gitot_diff_panel.gd		# Bottom-dock full diff viewer
+    └── github_auth_dialog.tscn / github_auth_dialog.gd	# PAT entry modal, opened on first use or 401
+```
+```
