@@ -11,7 +11,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   stash names, tag messages). `GitPath.unquote()` decodes git's quoted paths, so staging, the Size Guard,
   LFS lists and the commit file list work with any file name. `GitRunner._fix_encoding()` restores the
   UTF-8 text that Windows decodes with the ANSI code page.
-  Tested on Windows-1252 only; Linux, macOS and other Windows code pages are untested. (read: [Limitation](#-known-limitations)).
+  Tested on Windows-1252 only; Linux, macOS and other Windows code pages are untested. (read: [[Troubleshooting]]).
 - **Commit & Sync:** Staged/Unstaged file trees parsed from `git status --porcelain=v2`, with single and bulk
   stage/unstage. Status color & icon. Warning icon for conflicted file and large-file guard. Push targets
   `-u origin HEAD`. **Amend** toggle (CheckButton) runs `commit --amend` (keeps message with `--no-edit` if left blank);
@@ -51,7 +51,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   any of those files currently open in a tab, avoiding the full-project `scan()` noise. Godot has no API to
   reload or close an open script tab, so an editor toast flags any open script that changed on disk
   (close/reopen manually), and a separate toast warns when changed-file detection itself is unreliable (first
-  switch after clone, or rapid successive switches). (read: [Limitation](#-known-limitations)).
+  switch after clone, or rapid successive switches). (read: [[Troubleshooting]]).
 - **Remote Branch Management:** `git fetch origin` via the fold's title-bar button, refreshing the branch list
   on success. Remote-tracking branches with no local counterpart appear in the list, and double-clicking one
   runs `switch -c <name> --track origin/<name>` in one atomic op.
@@ -81,13 +81,13 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   arrow-key navigation always ends on the highlighted commit), and a single file diff is truncated at 200,000
   characters for display. Clicking the commit header copy its hash (brief color flash confirms the copy).
   Clicking a gutter marker in a script returns the panel to working-tree mode. (read:
-  [Limitation](#-known-limitations)).
+  [[Troubleshooting]]).
 - **Restore File:** In commit-history mode, restores the selected file to its content at that commit
   (`git restore --source=<hash> -- <path>`). A confirmation dialog warns that uncommitted changes to the file
   will be lost. Guarded against the no-file-changes merge-commit case (button no-ops if there's nothing to
   restore). If the file is open in the script editor, its compiled class reloads automatically, but the tab's
   visible text only refreshes on the next editor focus change. Tooltip and console log both call this out
-  (read: [Limitations](#-known-limitations)).
+  (read: [[Troubleshooting]]).
 - **Git LFS:** `GitLfs` (`core/`, facade: commands in, typed signals out) over the static `GitLfsParser`.
   State is detected with a two-step async chain, `git lfs version` then `git config --get filter.lfs.process`,
   giving `NO_BINARY` / `NOT_INITIALIZED` / `READY`. The panel is a split: left dashboard + right files list.
