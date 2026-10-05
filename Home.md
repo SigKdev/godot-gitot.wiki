@@ -8,6 +8,7 @@ It wraps your system `git` binary via `OS.execute()` in pure GDScript (no GDExte
 
 ## Start here
 - [[Installation]]: requirements and setup
+- [[Git Basics]]: the git commands behind each button
 - [[Settings]]: every option explained
 - [[Credentials and GitHub Token]]: SSH, credential helpers, PAT
 - [[Troubleshooting]]: common problems and Known Limitations
