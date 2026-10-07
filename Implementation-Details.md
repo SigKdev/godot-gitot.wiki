@@ -4,9 +4,9 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
 
 - **Failsafe Startup:** verifies `git` is available before initializing; disables cleanly with a clear error
   if not.
-- **Async Execution:** all process execution lives in `GitRunner`. Local commands (status, diff) run via a
-  monitored background process with a 120-second timeout guard, so a slow or stalled connection never freezes
-  the editor.
+- **Async Execution:** all process execution lives in `GitRunner`. Local commands run with `OS.execute()`
+  (argument array, no shell) on a worker thread; only writes take the write lock, reads always run.
+  Network commands run as a monitored process killed after `network_timeout_sec`. The editor never waits on git.
 - **Non-ASCII Support:** accented and non-Latin file names (`Lumière.mp3`) and text (diffs, commit history,
   stash names, tag messages). `GitPath.unquote()` decodes git's quoted paths, so staging, the Size Guard,
   LFS lists and the commit file list work with any file name. `GitRunner._fix_encoding()` restores the
@@ -31,10 +31,10 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   entry, including ones made from a terminal. The selection is kept across refreshes by stash SHA (the top
   entry is selected by default, so Pop acts on the latest). Drop asks for confirmation and re-resolves the SHA
   to its current `stash@{n}`, since the stack can shift while the dialog is open; git's output (which contains
-  the dropped SHA) is logged, so a mistake can be undone with `git stash store <sha>`. Before a pop, the
-  touched files are listed with `git stash show --name-only --include-untracked --no-renames` and only those
-  are refreshed (`update_file()`, open scene reload, stale-script toast). A failed pop (conflict) refreshes
-  nothing and logs the raw output.
+  the dropped SHA) is logged, so a mistake can be undone with `git stash store <sha>`. Before a pop (async: list first,
+  then pop), the touched files are listed with `git stash show --name-only --include-untracked --no-renames`
+  and only those are refreshed (`update_file()`, open scene reload, stale-script toast).
+  A failed pop (conflict) refreshes nothing and logs the raw output.
 - **Local Branch Management:** Foldable `Tree` (name, sync, updated) built from `git branch -a`
   (`GitEngine.BRANCH_LIST_FORMAT`, `\x1f`-delimited, parsed by `GitBranchParser`). Sync uses
   `%(upstream:trackshort)` (`↑` ahead, `↓` behind, `↑↓` diverged, `✓` in sync), which is locale-independent.
@@ -57,8 +57,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   runs `switch -c <name> --track origin/<name>` in one atomic op.
 - **Tags Versioning:** Tag is push with commit. Settings to auto use Version _(from project settings)_ for the
   tag's name (with auto `v` prefix) and the commit message for the tag's message.
-- **Repo Status Panel:** Show `owner/repo · branch (local/remote) · ↑ahead ↓behind`. Updates live on every
-  status-triggering command. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
+- **Repo Status Panel:** Show `owner/repo · branch (local/remote) · ↑ahead ↓behind`. Reads GitotRepoState,
+  so it updates live. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
   console on actual change, not on redundant refreshes (e.g. focus-in polling).
 - **Commit History:** `git log` parsed via `\x1f`- delimited format string. Count-filtered dropdown (10/20/30,
   default reflects last selection). Relative date shown in-list, exact short date (`YYYY-MM-DD HH-MM`) on date
@@ -128,6 +128,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   re-prompts for a new one.
 - **Gitot Settings Panel:** Add Settings (user://gitot_settings.cfg), large_file_mb, network_timeout_sec,
   max_stashes, confirm_push, auto_refresh_on_focus, github_issues_enabled.
+- **Project root:** Gitot builds `res://` paths from git's repo-relative paths, so the Godot project folder must be
+  the repository root. At startup `git rev-parse --show-prefix` is checked and a non-empty prefix logs a warning.
 - **Gitot Logger:** Output routed through `GitotLogger` (Styled with Godot's own console font), so they can be
   filter out of Godot output log with the "standard output message" filter. The console's **Info** menu runs
   `git reflog -n 20` (`GitEngine.REFLOG_COUNT`) or `git count-objects -vH` and prints the raw output; Copy log
