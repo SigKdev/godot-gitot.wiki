@@ -17,7 +17,7 @@ Working tree  --stage-->  Index (staging)  --commit-->  Local history  --push-->
 
 | Gitot action | Command | What it does |
 |---|---|---|
-| Status refresh | `git status --porcelain=v2 --untracked-files=all --no-renames` | Lists changed, staged and untracked files (machine-readable format). |
+| Status refresh | `git status --porcelain=v2 --untracked-files=all --no-renames` (with `--no-optional-locks`) | Lists changed, staged and untracked files (machine-readable format). The flag keeps the refresh from taking index.lock |
 | Stage | `git add -- <files>` | Moves changes into the index. |
 | Unstage | `git restore --staged -- <files>` | Removes files from the index. Your edits are kept. |
 | Unstage All | `git restore --staged .` | Same, for everything. |
