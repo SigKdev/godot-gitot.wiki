@@ -7,6 +7,8 @@
 | Push/pull hangs then is killed | Waiting on a credential prompt. See [[Credentials and GitHub Token]]. Large asset transfers: raise `network_timeout_sec`. |
 | LFS panel shows a setup guide | `git-lfs` missing or `git lfs install` not run. Follow the guide's button. See [[Git LFS]]. |
 | Issues tab missing | Disabled in [[Settings]] (`github_issues_enabled`). |
+| Console warns "This Godot project is the folder … of its git repository" | Gitot needs the project folder to be the repository root: file lists and editor refresh would point at the wrong files. Open the repo root as the Godot project. |
+| Branch switch, restore or create fails with "not a git command" | Git older than 2.32 (no switch/restore). Update Git. |
 
 ## Editor refresh limits (Godot, not Gitot)
 - After **Pull**, **branch switch**, **Restore** or **Stash Pop**, Godot has no API to reload an open script tab. Gitot recompiles the class and shows a toast, but the visible text updates on the next editor focus change (click away and back). If it still doesn't: **Project → Reload Current Project** or restart. Best practice: close the script tab *before* switching/pulling/popping. Engine issues: [godot#104540](https://github.com/godotengine/godot/issues/104540), [godot#73808](https://github.com/godotengine/godot/issues/73808).
