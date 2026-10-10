@@ -1,6 +1,6 @@
 # Testing
 
-Last run (v0.15.2): **18 suites, 146 tests, 0 failures** (Godot 4.7.2, Windows).
+Last run (v0.16.0): **19 suites, 152 tests, 0 failures** (Godot 4.7.2, Windows).
 
 ## Automated: GdUnit4
 Pure logic only:
@@ -8,6 +8,7 @@ Pure logic only:
 - Runner: shell contract, encoding, shell-safety whitelist
 - Engine: command classes, write lock, branch-name safety, file-list helpers
 - Push planner
+- Log messages: failure shape (`GitotLogger.fail()`), result lines (repo, branch, forced push), failure titles, fallbacks
 - Repo sync state, settings clamping
 - UI helpers: sync symbols, counts, tooltips, titles, LFS dashboard texts and stats, issue header
 
