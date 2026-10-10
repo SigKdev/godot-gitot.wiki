@@ -3,7 +3,8 @@
 ## Plugin / setup
 | Symptom | Cause / fix |
 |---|---|
-| Gitot disables itself at startup | `git` not found on `PATH`. Install Git and restart the editor. |
+| Gitot disables itself at startup (`[Gitot Fatal]` line) | `git` not found on `PATH`. Install Git and restart the editor. |
+| Console shows `[Gitot Fatal] Dock disabled: GitEngine was never injected` | The plugin failed to start, e.g. a script error (see Godot's Errors panel). Fix it, then close and reopen the editor. |
 | Push/pull hangs then is killed | Waiting on a credential prompt. See [[Credentials and GitHub Token]]. Large asset transfers: raise `network_timeout_sec`. |
 | LFS panel shows a setup guide | `git-lfs` missing or `git lfs install` not run. Follow the guide's button. See [[Git LFS]]. |
 | Issues tab missing | Disabled in [[Settings]] (`github_issues_enabled`). |
@@ -16,6 +17,7 @@
 - Switching to a branch with a different `project.godot` triggers Godot's own "File has been modified outside Godot" dialog. Click **Reload from Disk**.
 
 ## Branches
+- The ahead/behind line names the branch Gitot last read. After a switch made outside Gitot (terminal), it can show the previous branch until the next refresh.
 - Changed-file detection uses the reflog (`HEAD@{1}`): it only compares with the previous checkout. After a fresh clone or rapid successive switches Gitot shows a warning toast. Reopen scenes/scripts manually.
 
 ## Stash
