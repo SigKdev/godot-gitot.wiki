@@ -4,14 +4,17 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
 
 - **Failsafe Startup:** verifies `git` is available before initializing; disables cleanly with a clear error
   if not.
+
 - **Async Execution:** all process execution lives in `GitRunner`. Local commands run with `OS.execute()`
   (argument array, no shell) on a worker thread; only writes take the write lock, reads always run.
   Network commands run as a monitored process killed after `network_timeout_sec`. The editor never waits on git.
+
 - **Non-ASCII Support:** accented and non-Latin file names (`Lumière.mp3`) and text (diffs, commit history,
   stash names, tag messages). `GitPath.unquote()` decodes git's quoted paths, so staging, the Size Guard,
   LFS lists and the commit file list work with any file name. `GitRunner._fix_encoding()` restores the
   UTF-8 text that Windows decodes with the ANSI code page.
   Tested on Windows-1252 only; Linux, macOS and other Windows code pages are untested. (read: [[Troubleshooting]]).
+
 - **Commit & Sync:** Staged/Unstaged file trees parsed from `git status --porcelain=v2`, with single and bulk
   stage/unstage. Status color & icon. Warning icon for conflicted file and large-file guard. Push targets
   `-u origin HEAD`. **Amend** toggle (CheckButton) runs `commit --amend` (keeps message with `--no-edit` if left blank);
@@ -23,6 +26,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   While a write runs, `GitRunner.write_busy_changed` -> `GitEngine.write_busy_changed` disables the commit /
   stage buttons ("Working..."). Cancelling either confirm dialog logs a
   message and changes nothing.
+
 - **Stash Manager (Shelf):** Foldable list (name, branch, relative date, exact date on tooltip) built from
   `git stash list` (`\x1f`-delimited format, parsed by `GitStashParser`). Header title shows
   `Shelf (count/cap)`. Stash / Pop / Drop buttons. An optional name field feeds `stash push -u -m`; left
@@ -35,6 +39,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   then pop), the touched files are listed with `git stash show --name-only --include-untracked --no-renames`
   and only those are refreshed (`update_file()`, open scene reload, stale-script toast).
   A failed pop (conflict) refreshes nothing and logs the raw output.
+
 - **Local Branch Management:** Foldable `Tree` (name, sync, updated) built from `git branch -a`
   (`GitEngine.BRANCH_LIST_FORMAT`, `\x1f`-delimited, parsed by `GitBranchParser`). Sync uses
   `%(upstream:trackshort)` (`↑` ahead, `↓` behind, `↑↓` diverged, `✓` in sync), which is locale-independent.
@@ -52,23 +57,29 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   reload or close an open script tab, so an editor toast flags any open script that changed on disk
   (close/reopen manually), and a separate toast warns when changed-file detection itself is unreliable (first
   switch after clone, or rapid successive switches). (read: [[Troubleshooting]]).
+
 - **Remote Branch Management:** `git fetch origin` via the fold's title-bar button, refreshing the branch list
   on success. Remote-tracking branches with no local counterpart appear in the list, and double-clicking one
   runs `switch -c <name> --track origin/<name>` in one atomic op.
+
 - **Tags Versioning:** Tag is push with commit. Settings to auto use Version _(from project settings)_ for the
   tag's name (with auto `v` prefix) and the commit message for the tag's message.
+
 - **Repo Status Panel:** Show `owner/repo · branch (local/remote) · ↑ahead ↓behind`. Reads GitotRepoState,
   so it updates live. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
   console on actual change, not on redundant refreshes (e.g. focus-in polling).
+
 - **Commit History:** `git log` parsed via `\x1f`- delimited format string. Count-filtered dropdown (10/20/30,
   default reflects last selection). Relative date shown in-list, exact short date (`YYYY-MM-DD HH-MM`) on date
   hover tooltip. Auto-refreshes alongside status on the same trigger set (commit/push/pull/switch) and on
   manual _Refresh Status_ fallback button. Selecting a row (click or arrow keys) opens that commit history in
   the Diff Viewer Panel.
+
 - **Color Diff Gutter:** Modified and added lines are marked directly in the script editor's gutter, computed
   from `git diff -U0` against `HEAD`. Updates automatically on save (where Godot's save signal fires
   reliably), on Godot editor focus, and a manual fallback refresh diff gutter button. Clicking a marked line
   gutter opens the bottom-dock diff viewer, jumped to that line.
+
 - **Diff Viewer Panel:** Separate `git diff -U3` against `HEAD`, decoupled from the gutter's own `-U0` diff
   (no shared parser state, no regression risk to the gutter). Renders, as a read-only `CodeEdit`:
   `@@ -old,count +new,count @@` header per foldable hunk, basic syntax highlighting, dedicated +/- sign
@@ -82,12 +93,14 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   characters for display. Clicking the commit header copy its hash (brief color flash confirms the copy).
   Clicking a gutter marker in a script returns the panel to working-tree mode. (read:
   [[Troubleshooting]]).
+
 - **Restore File:** In commit-history mode, restores the selected file to its content at that commit
   (`git restore --source=<hash> -- <path>`). A confirmation dialog warns that uncommitted changes to the file
   will be lost. Guarded against the no-file-changes merge-commit case (button no-ops if there's nothing to
   restore). If the file is open in the script editor, its compiled class reloads automatically, but the tab's
   visible text only refreshes on the next editor focus change. Tooltip and console log both call this out
   (read: [[Troubleshooting]]).
+
 - **Git LFS:** `GitLfs` (`core/`, facade: commands in, typed signals out) over the static `GitLfsParser`.
   State is detected with a two-step async chain, `git lfs version` then `git config --get filter.lfs.process`,
   giving `NO_BINARY` / `NOT_INITIALIZED` / `READY`. The panel is a split: left dashboard + right files list.
@@ -114,8 +127,10 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
     (`String.match()`, case-sensitive). Any doubt keeps the guard on.
   - LFS state is detected asynchronously at startup (two quick git calls), so the Size Guard exemption
     and the Track-with-LFS button work immediately.
+
 - **Large-file Guard:** Size configurable in settings, _0 to disable_. Exempts LFS-tracked files (see *Git
   LFS* above).
+
 - **GitHub Issues Tracker Board:** (opt-out in settings possible). Split container (columns:
   number/title/date/type/priority/labels, header-click sort) on the left, `IssueDetail` on the right (metadata
   header, colored label pills, Markdown body in a read-only `CodeEdit`, Open in Browser button). Parser
@@ -126,14 +141,47 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   `feature/12-fix-login`, editable), base-branch picker (defaults to current branch), confirmation dialog if
   the working tree is dirty. If a token expires or is revoked, Gitot detects this automatically (HTTP 401) and
   re-prompts for a new one.
+
 - **Gitot Settings Panel:** Add Settings (user://gitot_settings.cfg), large_file_mb, network_timeout_sec,
-  max_stashes, confirm_push, auto_refresh_on_focus, github_issues_enabled.
+  max_stashes, status_letters, confirm_push, confirm_create_branch, auto_refresh_on_focus, github_issues_enabled.
+
+- **Status Signs:** every Staged/Unstaged row and the FileSystem dock tooltip show a file's git status from one
+  table, `GitotStatusTree.STATUS_VISUALS` (per `GitStatusParser.FileStatus`: letter, editor icon, color, tooltip
+  text). `GitStatusParser.parse()` reads the porcelain v2 `XY` pair: `X` is the staged side, `Y` the unstaged
+  side. `?` is `UNTRACKED` and `u` is `CONFLICT` (both unstaged only). Letters: `U` untracked, `A` added, `M`
+  modified (also type change), `D` deleted, `C` conflict. `U` means untracked here (git's own `U` is
+  "unmerged"). `STATUS_ARGS` uses `--no-renames`, so a rename is a `D` plus an `A`.
+  - **Lists:** each `Tree` has one column, so hover and selection cover the whole row.
+    `_apply_status_visuals()` sets the cell. Letter mode writes `M  path`. Icon mode keeps the plain path and a
+    tinted icon (`GitotUi.get_icon()` + `set_icon_modulate()`). The cell color is the status color, and a tree
+    cell has only one, so the letter and the path share it. The path is stored in the item metadata and read
+    through `_path_of()`. The cell text is display-only, so Stage, Unstage, Open file and Track with LFS never
+    parse it. A Size Guard row replaces the status icon with
+    its warning icon (icon mode).
+  - **Setting:** `status_letters` (default off = icons). Toggling it emits `status_display_changed`. The dock
+    answers with `refresh_files()`, so the lists repaint from one `git status` (row selection is cleared).
+  - **FileSystem tooltip:** `GitotFileTooltip` (`EditorResourceTooltipPlugin`) is registered in
+    `gitot.gd._enter_tree()` with `FileSystemDock.add_resource_tooltip_plugin()` and removed in `_exit_tree()`.
+    It is fed by the same parse as the lists (`GitotResultRouter.status_parsed` -> `GitotDock.status_parsed` ->
+    `update()`), which rebuilds a `path -> {staged, unstaged}` dictionary. A hover is one lookup: no git call, no
+    cost per hover. `_make_tooltip_for_path()` appends one colored `Git (staged|unstaged): <letter>` label per
+    side to Godot's own tooltip (`base`), never replacing it, so a file that is both staged and modified shows
+    two lines. Unchanged files keep the default tooltip. Always on, no setting.
+
 - **Project root:** Gitot builds `res://` paths from git's repo-relative paths, so the Godot project folder must be
   the repository root. At startup `git rev-parse --show-prefix` is checked and a non-empty prefix logs a warning.
+
 - **Gitot Logger:** Output routed through `GitotLogger` (Styled with Godot's own console font), so they can be
   filter out of Godot output log with the "standard output message" filter. The console's **Info** menu runs
   `git reflog -n 20` (`GitEngine.REFLOG_COUNT`) or `git count-objects -vH` and prints the raw output; Copy log
   copies the console as plain text, Clear log empties it (and its history).
+
+- **Messages:** a result line names its subject (branch, `owner/repo`, tag, file), read from `GitotRepoState`
+  (`HEAD` / `origin` until known). Every failure goes through `GitotLogger.fail(title, raw, hint)`: error line, git's
+  raw message, then a `[Gitot Hint]` line (`Level.HINT`, `GitotLogger.h()`) with causes git is known to produce.
+  `Level.EXTREME` (`[Gitot Fatal]`, also `printerr`) is reserved for "Gitot cannot work" (git missing, dock without
+  its engine). Per-call data travels in the `command_completed` context (`PUSH` `{force}`, `PUSH_TAG` `{tag}`).
+
 - **Shell safety:** `run_network()` builds a shell string, so every argument must match
   `GitRunner.SHELL_SAFE_PATTERN` (`[A-Za-z0-9._/@+:-]`), otherwise nothing runs. Tag names are checked up
   front (`create_tag`) so a tag that could not be pushed is never created.
