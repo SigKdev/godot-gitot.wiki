@@ -8,7 +8,7 @@ UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
                 |                              |
         command_completed(context) <-----------+
                 |
-        GitotResultRouter -> domain handlers -> panels (head_moved, files_changed, file_restored)
+        GitotResultRouter -> domain handlers -> panels (head_moved, files_changed, file_restored, status_parsed)
 ```
 
 | Module | Role |
@@ -16,14 +16,15 @@ UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
 | `GitEngine` | Command API. Emits `command_completed` with a per-call context. Delegates execution to `GitRunner`. |
 | `GitRunner` | Process execution: worker threads, 120 s timeout, shell redirect, write lock (writes only; reads always run). No git-domain knowledge. Enforces `SHELL_SAFE_PATTERN` on network args. |
 | `GitSyncOrchestrator` | push -> create tag -> push tag. `plan_push()` returns `NORMAL`, `FORCE_CONFIRM` or `BLOCKED_BEHIND` from ahead/behind counts (no git call). |
-| `GitotRepoState` | Single source for upstream / ahead / behind (`changed` signal). Written by the router, read by panels and the push flow. |
+| `GitotRepoState` | Single source for the current branch: name, origin `owner/repo`, upstream / ahead / behind (`changed` signal). Written by the router, read by panels, the push flow and the log messages. |
 | `Git*Parser` | Static parsers (status, diff, log, stash, branch, LFS). Custom `\x1f`-delimited formats. |
 | `GitLfs` | Facade for LFS state, track/untrack, pull, prune. Typed signals. |
 | `GithubAuth` / `GithubApi` / `GithubIssueParser` | PAT storage, authenticated REST wrapper, issue JSON normalization. |
-| `GitotSettings` / `GitotLogger` | Settings storage, central log with capped history. |
+| `GitotSettings` / `GitotLogger` | Settings storage. Central log with capped history, levels Info / Success / Warning / Error / Fatal / Hint / git raw, and `fail()` as the one failure shape. |
 
 ## UI
 - `gitot_dock` is the shell. Each fold (status tree, branches, shelf, history, tags, settings, console) is its own script; `GitotEditorSync` (editor refresh), `GitotPushFlow` and `GitotWorkingDiff` hold the use cases.
+- `gitot.gd` owns the editor-level registration of `GitotFileTooltip` (FileSystem dock tooltip). It is fed by the dock's `status_parsed` signal, so it needs no git call of its own.
 - Bottom panels: Diff viewer, LFS. Main-screen tab: Issues.
 - `gitot_result_router` routes results to handlers so the dock stays thin.
 
@@ -65,8 +66,9 @@ addons/gitot/
     ├── gitot_editor_sync.gd						# EditorFileSystem / open scene / script refresh after git changed files
     ├── gitot_push_flow.gd							# Push use case: plan, confirm, tag input validation, hand-off to the orchestrator
     ├── gitot_working_diff.gd						# Working-tree mode of the diff panel (gutter click / Refresh), stale-result guard
-    ├── gitot_result_router.gd						# Routes command_completed results to domain handlers; emits head_moved / files_changed / file_restored
-    ├── gitot_status_tree.gd						# Staged/unstaged file trees: population, staging, bulk actions, size guard
+    ├── gitot_result_router.gd						# Routes command_completed results to domain handlers; emits head_moved / files_changed / file_restored / status_parsed
+    ├── gitot_status_tree.gd						# Staged/unstaged file trees: population, status letters/icons, staging, bulk actions, size guard
+    ├── gitot_file_tooltip.gd						# FileSystem dock hover tooltip: adds each file's git status (EditorResourceTooltipPlugin)
     ├── gitot_log_panel.gd							# Commit history fold: Tree population, filters, commit_selected signal
     ├── gitot_stash_panel.gd						# Shelf fold: stash list Tree, Stash/Pop/Drop, cap, drop confirm
     ├── gitot_ui.gd									# Shared UI helpers: icons (incl. white), title-bar buttons, busy state, sync symbols/counts/tooltips, push tooltip
@@ -84,7 +86,7 @@ addons/gitot/
     ├── github_issue_filter.gd						# Type/Priority/Label dropdowns + AND-match rule
     ├── github_panel.tscn / github_panel.gd			# GitHub Issues Tracker Board, main-screen tab, owns GithubApi
     ├── issue_detail.tscn / issue_detail.gd			# Selected-issue detail: header, actions, branch creation, body
-    ├── gitot_lfs_panel.tscn / gitot_lfs_panel.gd		# "Gitot LFS" bottom panel: dashboard (state, stats, patterns, actions) + files tree, setup guide
+    ├── gitot_lfs_panel.tscn / gitot_lfs_panel.gd	# "Gitot LFS" bottom panel: dashboard (state, stats, patterns, actions) + files tree, setup guide
     ├── gitot_diff_panel.tscn / gitot_diff_panel.gd		# Bottom-dock full diff viewer
     └── github_auth_dialog.tscn / github_auth_dialog.gd	# PAT entry modal, opened on first use or 401
 ```
