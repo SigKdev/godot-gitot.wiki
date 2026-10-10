@@ -20,7 +20,7 @@ Push runs `git push -u origin HEAD`. The Push tooltip always states what it will
 
 `confirm_push` in [[Settings]] adds a confirmation to every push. Cancelling any dialog changes nothing and logs a message.
 
-Results are worded in plain language; on failure you get git's raw error plus common causes. Credentials: see [[Credentials and GitHub Token]].
+Results name the branch and repo (`Commits pushed to 'owner/repo' on branch 'dev'.`; a forced push says so). On failure you get the error, git's raw message and a **Hint** line with the common fail causes. Credentials: see [[Credentials and GitHub Token]].
 
 ## Tag versioning
 Push with or without an annotated tag. Settings can auto-fill the tag name from the project **Version** (with an automatic `v` prefix) and the tag message from the commit message. The tag name is validated *before* the tag is created, so an unpushable tag is never made.
