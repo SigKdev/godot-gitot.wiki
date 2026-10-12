@@ -8,13 +8,7 @@ Two layers: **automated** tests for the pure logic (GdUnit4: no real git process
 - Parsers and helpers are **static or `RefCounted`**: text in, data out (`GitStatusParser`, `GitDiffParser`, `GitEngine.web_url()`, `GitotUi.sync_symbol()`...).
 - Panels take their widgets by **constructor injection**, and their text rules are **static helpers** (`GitotBranchPanel`, `GitotLfsPanel`, `GithubPanel._header_text()`), so the wording is tested without building a scene.
 - A test that needs a collaborator gets a fake or `null`: `GitLfs` runs on a real `GitEngine` that never executes a command (the test emits `command_completed` itself); `GitotPushFlow` gets `null` for the engine, orchestrator and tag panel, because the code under test never reaches them.
-- Nothing touches your global git config, your `git lfs install`, the network or a real repository. The only disk I/O is `GitIgnore`, in a scratch folder under `user://`, never in the project.
-
-## Run
-1. Install [GdUnit4](https://github.com/MikeSchulze/gdUnit4) and enable it.
-2. Open the **GdUnit4** panel, select `res://test/`, **Run**. A single suite can be run from its file's context menu.
-3. After adding a test file, open the project once: Godot creates its `.uid` file. **Commit it** with the test.
-4. After any change to the plugin lifecycle, close and reopen the whole editor before testing (hot-reload is not enough).
+- Nothing touches the global git config, `git lfs install`, the network or a real repository. The only disk I/O is `GitIgnore`, in a scratch folder under `user://`, never in the project.
 
 ## Automated: what each suite covers
 
@@ -64,9 +58,10 @@ Two layers: **automated** tests for the pure logic (GdUnit4: no real git process
 - No test may start a real git process. In `git_lfs_test`, never emit `LFS_VERSION` with exit 0 or `LFS_INSTALL`: both make `GitLfs` run one.
 
 ## Manual
-The editor flows are checked by hand with a regression-checklist before each release: lifecycle, stage, commit / sync, no repository / first push (Initialize repository, remote URL prompt), status line link, stash, branches, tags, history, gutter, GitHub Issues (including the header counts), output messages, settings.
+The editor flows are checked by hand with a regression-checklist before each release: lifecycle, stage, commit / sync, no repository / first push (Initialize repository, remote URL prompt), status line link, stash, branches, tags, history, gutter, GitHub Issues, output messages, settings.
 
 ## Not covered
-- Git LFS against a real LFS remote (Install LFS, real push / pull / prune, the not-installed views).
+- Git LFS against a real, big, LFS remote (Install LFS, real push / pull / prune, the not-installed views).
 - Git older than 2.32, and a project inside a repository subfolder.
 - Linux, macOS, and code pages other than Windows-1252.
+- Remote other than GitHub. *(reported working, with GitLab on Godot Discord)*.
