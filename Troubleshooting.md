@@ -9,6 +9,11 @@
 | LFS panel shows a setup guide | `git-lfs` missing or `git lfs install` not run. Follow the guide's button. See [[Git LFS]]. |
 | Issues tab missing | Disabled in [[Settings]] (`github_issues_enabled`). |
 | Console warns "This Godot project is the folder … of its git repository" | Gitot needs the project folder to be the repository root: file lists and editor refresh would point at the wrong files. Open the repo root as the Godot project. |
+| Dock shows "No git repository in this project folder." | The folder has no `.git`. Press **Initialize repository**. If a `.git` exists but git rejects it (broken repo, "dubious ownership"), no init is offered and the panels show git's own error. |
+| Branches list is empty right after **Initialize repository** | Normal: git lists no branch until the first commit. The status line already shows `main`. Commit once. |
+| "Could not initialize a git repository" | Git older than 2.28 (no `git init -b`) or a read-only project folder. |
+| Push asks for a URL, then "Could not add the remote 'origin'" | The URL is not `https://`, `ssh://` or `git@host:path`, has `user:token@` in it, or an `origin` already exists (`git remote -v`). |
+| `owner/repo` in the status line is not a link | By design when origin is `http://`, has `user:token@` or a port, uses an ssh user other than `git`, or is a local path. Use `https://host/owner/repo`, `git@host:owner/repo` or `ssh://git@host/owner/repo`. |
 | Branch switch, restore or create fails with "not a git command" | Git older than 2.32 (no switch/restore). Update Git. |
 
 ## Editor refresh limits (Godot, not Gitot)
