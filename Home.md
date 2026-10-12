@@ -1,10 +1,12 @@
-# Gitot
+# Gitot - Godot Git Tool
 
-**Gitot** is a lightweight Git workflow plugin for the Godot 4 editor, **intended for solo developers**. Stage, commit, stash, push/pull, diff and track issues without leaving the editor.
+**Gitot** is a Git workflow plugin with LFS support **intended for solo developers** who
+want fast, reliable Git operations (stage/unstage, commit, stash/pop, fetch/push/pull), inline diff gutter,
+full diff viewer, and issue tracker without leaving Godot 4.7+ editor.
 
 It wraps your system `git` binary via `OS.execute()` in pure GDScript (no GDExtension, no `libgit2`). **If Git works from your terminal, it works from Gitot.**
 
-> Gitot is under active development by a solo developer and is not yet widely tested. Commit or back up your work before trying a new version.
+> **Gitot is under active development by a [solo developer](https://ko-fi.com/sigkgames) and is not yet widely tested. Commit or back up your work before trying a new version.** (see [[Testing]])
 
 ## Start here
 - [[Installation]]: requirements and setup
