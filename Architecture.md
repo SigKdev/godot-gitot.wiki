@@ -13,17 +13,18 @@ UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
 
 | Module | Role |
 |---|---|
-| `GitEngine` | Command API. Emits `command_completed` with a per-call context. Delegates execution to `GitRunner`. |
+| `GitEngine` | Command API. Emits `command_completed` with a per-call context. Delegates execution to `GitRunner`. Also owns repo setup: `init_repo()`, `add_remote()`, and `is_valid_remote_url()` (the one URL rule). |
 | `GitRunner` | Process execution: worker threads, 120 s timeout, shell redirect, write lock (writes only; reads always run). No git-domain knowledge. Enforces `SHELL_SAFE_PATTERN` on network args. |
 | `GitSyncOrchestrator` | push -> create tag -> push tag. `plan_push()` returns `NORMAL`, `FORCE_CONFIRM` or `BLOCKED_BEHIND` from ahead/behind counts (no git call). |
-| `GitotRepoState` | Single source for the current branch: name, origin `owner/repo`, upstream / ahead / behind (`changed` signal). Written by the router, read by panels, the push flow and the log messages. |
-| `Git*Parser` | Static parsers (status, diff, log, stash, branch, LFS). Custom `\x1f`-delimited formats. |
+| `GitotRepoState` | Single source for the current branch: name, origin `owner/repo` and its web address, upstream / ahead / behind (`changed` signal). Written by the router, read by panels, the push flow and the log messages. |
+| `GitIgnore` | Static: creates the default Godot `.gitignore` only when none exists. |
+| `GitParser` | Static parsers (status, diff, log, stash, branch, LFS). Custom `\x1f`-delimited formats. |
 | `GitLfs` | Facade for LFS state, track/untrack, pull, prune. Typed signals. |
 | `GithubAuth` / `GithubApi` / `GithubIssueParser` | PAT storage, authenticated REST wrapper, issue JSON normalization. |
 | `GitotSettings` / `GitotLogger` | Settings storage. Central log with capped history, levels Info / Success / Warning / Error / Fatal / Hint / git raw, and `fail()` as the one failure shape. |
 
 ## UI
-- `gitot_dock` is the shell. Each fold (status tree, branches, shelf, history, tags, settings, console) is its own script; `GitotEditorSync` (editor refresh), `GitotPushFlow` and `GitotWorkingDiff` hold the use cases.
+- `gitot_dock` is the shell. Each fold (status tree, branches, shelf, history, tags, settings, console) is its own script; `GitotEditorSync` (editor refresh), `GitotPushFlow` (push; emits `remote_missing` when there is no origin), `GitotWorkingDiff`, `GitotRepoInit` (Initialize repository button) and `GitotRemotePrompt` (remote URL dialog) hold the use cases.
 - `gitot.gd` owns the editor-level registration of `GitotFileTooltip` (FileSystem dock tooltip). It is fed by the dock's `status_parsed` signal, so it needs no git call of its own.
 - Bottom panels: Diff viewer, LFS. Main-screen tab: Issues.
 - `gitot_result_router` routes results to handlers so the dock stays thin.
@@ -77,7 +78,7 @@ addons/gitot/
     ├── gitot_branch_panel.gd						# Branch list fold: Tree, switch/track on double-click, Fetch button, title-bar sync status
     ├── gitot_branch_creator.gd						# Inline create-branch row (+ toggle), confirmation gate
     ├── gitot_branch_deleter.gd						# Delete-branch / Delete-on-origin buttons and confirmations
-    ├── gitot_status_panel.gd						# Compact repo-state summary (owner/repo, branch, scope)
+    ├── gitot_status_panel.gd						# Compact repo-state summary (owner/repo link, branch, scope)
     ├── gitot_diff_gutter.gd						# Script editor gutter coloring + click-to-diff (hunk_clicked signal)
     ├── gitot_tag_panel.gd							# Tag-versioning UI: toggles, version-tag formatting, tag resolution
     ├── gitot_settings_panel.gd						# Settings panel UI; reads/writes GitotSettings directly
