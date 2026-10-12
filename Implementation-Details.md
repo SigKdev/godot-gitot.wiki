@@ -66,7 +66,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   tag's name (with auto `v` prefix) and the commit message for the tag's message.
 
 - **Repo Status Panel:** Show `owner/repo · branch (local/remote) · ↑ahead ↓behind`. Reads GitotRepoState,
-  so it updates live. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
+  so it updates live. `owner/repo` is a `[url]` link in the `RichTextLabel`: the click opens
+  `GitotRepoState.repo_url` (built by `GitEngine.web_url()`, `""` = plain text), never an address read from the text. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
   console on actual change, not on redundant refreshes (e.g. focus-in polling).
 
 - **Commit History:** `git log` parsed via `\x1f`- delimited format string. Count-filtered dropdown (10/20/30,
@@ -140,7 +141,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   page. Branch creation from an issue: auto-generated name (`<type-prefix><number>-<title-slug>`, e.g.
   `feature/12-fix-login`, editable), base-branch picker (defaults to current branch), confirmation dialog if
   the working tree is dirty. If a token expires or is revoked, Gitot detects this automatically (HTTP 401) and
-  re-prompts for a new one.
+  re-prompts for a new one. The header counts open / `Bug` / `High` priority issues from the parsed entries
+  (`GithubIssueParser.count_where()`), no extra request.
 
 - **Gitot Settings Panel:** Add Settings (user://gitot_settings.cfg), large_file_mb, network_timeout_sec,
   max_stashes, status_letters, confirm_push, confirm_create_branch, auto_refresh_on_focus, github_issues_enabled.
