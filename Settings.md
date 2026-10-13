@@ -10,6 +10,8 @@ Stored in `user://gitot_settings.cfg` (non-sensitive values only).
 | `status_letters` | false | Staged / Unstaged status as a letter (U/A/M/D/C) instead of an icon. |
 | `confirm_push` | true | Ask before pushing. |
 | `confirm_create_branch` | true | Ask before creating a branch. |
-| `auto_refresh_on_focus` | true | Refresh status when the editor regains focus. |
+| `confirm_amend` | true | Ask before amending the last commit. A commit already pushed to origin always asks, whatever this says. |
+| `echo_to_output` | true | Also print Gitot's log lines in Godot's Output panel. Off: they only appear in the Gitot console (fatal errors always print). |
+| `auto_refresh_on_focus` | true | Refresh status when the editor regains focus, at most once every 3 seconds. |
 | `github_issues_enabled` | true | Turn off to unload the Issues Tracker completely. |
 | `lfs_note_visible` | true | Shows the notes at the bottom of the LFS panel (toggled by its **Info** button). |
