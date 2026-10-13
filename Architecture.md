@@ -8,17 +8,19 @@ UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
                 |                              |
         command_completed(context) <-----------+
                 |
-        GitotResultRouter -> domain handlers -> panels (head_moved, files_changed, file_restored, status_parsed)
+        GitotResultRouter -> domain handlers -> panels (head_moved, files_changed, file_restored, status_parsed, branches_parsed)
 ```
+A caller that only needs its own answer passes `on_done` to the command; `command_completed` still broadcasts to everyone.
 
 | Module | Role |
 |---|---|
-| `GitEngine` | Command API. Emits `command_completed` with a per-call context. Delegates execution to `GitRunner`. Also owns repo setup: `init_repo()`, `add_remote()`, and `is_valid_remote_url()` (the one URL rule). |
-| `GitRunner` | Process execution: worker threads, 120 s timeout, shell redirect, write lock (writes only; reads always run). No git-domain knowledge. Enforces `SHELL_SAFE_PATTERN` on network args. |
+| `GitEngine` | Command API. Emits `command_completed` with a per-call context; `run_fast` / `run_network` and the helpers built on them (`fetch`, `pull`, `init_repo`...) take an optional `on_done(exit_code, output)`. Delegates execution to `GitRunner`. Also owns repo setup: `init_repo()`, `add_remote()`, and `is_valid_remote_url()` (the one URL rule). |
+| `GitRunner` | Process execution: worker threads, 120 s timeout, shell redirect, write lock (writes, push and pull; reads and the other network commands always run). No git-domain knowledge. Enforces `SHELL_SAFE_PATTERN` on network args. |
 | `GitSyncOrchestrator` | push -> create tag -> push tag. `plan_push()` returns `NORMAL`, `FORCE_CONFIRM` or `BLOCKED_BEHIND` from ahead/behind counts (no git call). |
 | `GitotRepoState` | Single source for the current branch: name, origin `owner/repo` and its web address, upstream / ahead / behind (`changed` signal). Written by the router, read by panels, the push flow and the log messages. |
 | `GitIgnore` | Static: creates the default Godot `.gitignore` only when none exists. |
-| `GitParser` | Static parsers (status, diff, log, stash, branch, LFS). Custom `\x1f`-delimited formats. |
+| `GitStatusParser`, `GitDiffParser`, `GitLogParser`, `GitStashParser`, `GitBranchParser`, `GitLfsParser` | Static parsers. Custom `\x1f`-delimited formats. They return typed entries (`GitStatusEntry`, `GitCommitEntry`, `GitStashEntry`, `GitBranchEntry`, `GitLfsFile`), not dictionaries; diff line kinds are the `GitDiffParser.LineType` enum. |
+| `GitotResultRouter` | Dispatches each finished command: to `GitotBranchResults` or `GitotSyncResults` (each owns a `COMMANDS` list and a `handle()`), or to its own handlers (commit, stash, status, log, remote). The only place that reads `command_completed`; shared failure/hint texts live in `GitotMessages`. |
 | `GitLfs` | Facade for LFS state, track/untrack, pull, prune. Typed signals. |
 | `GithubAuth` / `GithubApi` / `GithubIssueParser` | PAT storage, authenticated REST wrapper, issue JSON normalization. |
 | `GitotSettings` / `GitotLogger` | Settings storage. Central log with capped history, levels Info / Success / Warning / Error / Fatal / Hint / git raw, and `fail()` as the one failure shape. |
@@ -27,11 +29,11 @@ UI panel -> GitEngine (command API) -> GitRunner (OS.execute, threads, timeouts)
 - `gitot_dock` is the shell. Each fold (status tree, branches, shelf, history, tags, settings, console) is its own script; `GitotEditorSync` (editor refresh), `GitotPushFlow` (push; emits `remote_missing` when there is no origin), `GitotWorkingDiff`, `GitotRepoInit` (Initialize repository button) and `GitotRemotePrompt` (remote URL dialog) hold the use cases.
 - `gitot.gd` owns the editor-level registration of `GitotFileTooltip` (FileSystem dock tooltip). It is fed by the dock's `status_parsed` signal, so it needs no git call of its own.
 - Bottom panels: Diff viewer, LFS. Main-screen tab: Issues.
-- `gitot_result_router` routes results to handlers so the dock stays thin.
+- `gitot_result_router` routes results to handlers so the dock stays thin. Widgets that start a command (Fetch, Pull, Delete on origin, Commit, Initialize) free themselves in the `on_done` they pass, not in the dock.
 
 ## Design rules
 - Signals up, calls down. Static typing everywhere.
-- Never run git from UI scripts. Never build shell strings from unchecked input.
+- UI scripts never call `OS.execute()`. Never build shell strings from unchecked input. (Planned: the Staged/Unstaged tree still builds its own `add` / `restore` argument lists; they move into `GitEngine`.)
 - Stale-result guards (latest-wins) for async diffs.
 - `RegEx` in `static var` are compiled on first use: a static initializer is not re-run on editor hot-reload.
 
@@ -48,6 +50,11 @@ addons/gitot/
 │   ├── git_runner.gd								# Process execution: worker threads, timeouts, shell redirect, write lock (no git-domain knowledge)
 │   ├── git_sync_orchestrator.gd					# push → create-tag → push-tag state machine; plan_push() picks normal / force-confirm / blocked
 │   ├── git_branch_entry.gd							# Typed branch row (GitBranchParser output)
+│   ├── git_status_entry.gd							# Typed status row (path, status)
+│   ├── git_commit_entry.gd							# Typed history row
+│   ├── git_stash_entry.gd							# Typed stash row
+│   ├── git_lfs_file.gd								# Typed LFS file row (with_scope())
+│   ├── git_ignore.gd								# Default Godot .gitignore, created only when missing
 │   ├── git_branch_parser.gd						# Parses `git branch -a --format=...` (BRANCH_LIST_FORMAT) into local/remote branch entries
 │   ├── git_status_parser.gd						# Parses `git status --porcelain=v2`
 │   ├── git_diff_parser.gd							# Parses `git diff -U0/-U3` hunks + `--name-status` output
@@ -67,7 +74,12 @@ addons/gitot/
     ├── gitot_editor_sync.gd						# EditorFileSystem / open scene / script refresh after git changed files
     ├── gitot_push_flow.gd							# Push use case: plan, confirm, tag input validation, hand-off to the orchestrator
     ├── gitot_working_diff.gd						# Working-tree mode of the diff panel (gutter click / Refresh), stale-result guard
-    ├── gitot_result_router.gd						# Routes command_completed results to domain handlers; emits head_moved / files_changed / file_restored / status_parsed
+    ├── gitot_result_router.gd						# Routes command_completed results to domain handlers; emits files_changed / file_restored / status_parsed / origin_added
+    ├── gitot_branch_results.gd						# Branch command results (list, switch, create, delete, current branch); emits head_moved / branches_parsed
+    ├── gitot_sync_results.gd						# Fetch, ahead/behind, push, pull and tag-push results; emits head_moved after a pull
+    ├── gitot_messages.gd							# Failure layout and network hint shared by the result handlers
+    ├── gitot_repo_init.gd							# Initialize repository button and result
+    ├── gitot_remote_prompt.gd						# Remote URL dialog for the first push
     ├── gitot_status_tree.gd						# Staged/unstaged file trees: population, status letters/icons, staging, bulk actions, size guard
     ├── gitot_file_tooltip.gd						# FileSystem dock hover tooltip: adds each file's git status (EditorResourceTooltipPlugin)
     ├── gitot_log_panel.gd							# Commit history fold: Tree population, filters, commit_selected signal
