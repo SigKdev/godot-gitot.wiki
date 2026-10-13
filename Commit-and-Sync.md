@@ -4,7 +4,8 @@
 - Stage / unstage files one by one, by multi-selection (**Enter**) or in bulk (**Stage All / Unstage All**).
 - Status colors and icons per file. Conflicted files and oversized files get a warning icon.
 - Multiline commit messages. Files with accented or non-Latin names (`Lumière.mp3`) work.
-- While a write runs, **Commit** shows "Working..." and the stage buttons are disabled. Message and Amend are cleared only on success.
+- While a write runs, **Commit** shows "Working..." and the stage buttons are disabled. Push and Pull count as writes: nothing can be committed or switched in the middle of them. Message and Amend are cleared only on success.
+- Each Staged / Unstaged list draws its first 500 rows, then "N more files not shown" and a **Show all** button. **Stage All** stages every file, shown or not. The row selection survives a refresh.
 
 ## Amend
 Toggle **Amend** to run `commit --amend` (a blank message keeps the old one via `--no-edit`). A confirmation dialog appears first: always when the commit is already pushed (the ahead count says so), otherwise while `confirm_amend` is on (see [[Settings]]).
