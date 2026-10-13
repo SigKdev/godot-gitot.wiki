@@ -15,6 +15,9 @@
 | Push asks for a URL, then "Could not add the remote 'origin'" | The URL is not `https://`, `ssh://` or `git@host:path`, has `user:token@` in it, or an `origin` already exists (`git remote -v`). |
 | `owner/repo` in the status line is not a link | By design when origin is `http://`, has `user:token@` or a port, uses an ssh user other than `git`, or is a local path. Use `https://host/owner/repo`, `git@host:owner/repo` or `ssh://git@host/owner/repo`. |
 | Branch switch, restore or create fails with "not a git command" | Git older than 2.32 (no switch/restore). Update Git. |
+| Log says "Skipped: another git write is running." | Another write (commit, push, pull...) held the lock. Wait until Commit leaves "Working...", then retry. |
+| Issues tab says "Issues are only available for repositories hosted on github.com." | By design: the origin is GitLab, Gitea or another host. Every other Gitot feature still works. |
+| Lists end with "N more files not shown" | Only the first 500 rows of a list are drawn. Press **Show all**, or add a `.gitignore` rule for the folder that floods the list. **Stage All** stages every file either way. |
 
 ## Editor refresh limits (Godot, not Gitot)
 - After **Pull**, **branch switch**, **Restore** or **Stash Pop**, Godot has no API to reload an open script tab. Gitot recompiles the class and shows a toast, but the visible text updates on the next editor focus change (click away and back). If it still doesn't: **Project → Reload Current Project** or restart. Best practice: close the script tab *before* switching/pulling/popping. Engine issues: [godot#104540](https://github.com/godotengine/godot/issues/104540), [godot#73808](https://github.com/godotengine/godot/issues/73808).
