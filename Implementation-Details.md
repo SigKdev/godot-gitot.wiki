@@ -6,7 +6,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   if not.
 
 - **Async Execution:** all process execution lives in `GitRunner`. Local commands run with `OS.execute()`
-  (argument array, no shell) on a worker thread; only writes take the write lock, reads always run.
+  (argument array, no shell) on a worker thread; writes, push and pull take the write lock (Commit shows "Working..." meanwhile), reads and the other network commands always run.
   Network commands run as a monitored process killed after `network_timeout_sec`. The editor never waits on git.
 
 - **Non-ASCII Support:** accented and non-Latin file names (`Lumière.mp3`) and text (diffs, commit history,
@@ -183,6 +183,16 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   raw message, then a `[Gitot Hint]` line (`Level.HINT`, `GitotLogger.h()`) with causes git is known to produce.
   `Level.EXTREME` (`[Gitot Fatal]`, also `printerr`) is reserved for "Gitot cannot work" (git missing, dock without
   its engine). Per-call data travels in the `command_completed` context (`PUSH` `{force}`, `PUSH_TAG` `{tag}`).
+
+- **Results:** `command_completed` broadcasts every result to `GitotResultRouter` (one dispatch point: no
+  command is pre-handled elsewhere). A caller that needs only its own answer passes `on_done(exit_code,
+  output, ...bound args)`: it runs after the broadcast and is skipped if its target was freed. Latest-wins
+  consumers (`GitotCommitLogDiff`) keep one request in flight and bind the `(hash, path)` they asked for.
+
+- **Refresh cost:** the editor-focus refresh (`auto_refresh_on_focus`) is skipped when the last full
+  refresh is under 3 s old (`FOCUS_REFRESH_COOLDOWN_MSEC`); Refresh and post-command refreshes never wait.
+  The Staged / Unstaged trees draw at most 500 rows each (`MAX_ROWS`) plus a **Show all** row; Stage All reads the
+  parsed entries, not the rows. The status is parsed once (router) and shared via `status_parsed`; branches via `branches_parsed`.
 
 - **Shell safety:** `run_network()` builds a shell string, so every argument must match
   `GitRunner.SHELL_SAFE_PATTERN` (`[A-Za-z0-9._/@+:-]`), otherwise nothing runs. Tag names are checked up
