@@ -17,10 +17,12 @@ Working tree  --stage-->  Index (staging)  --commit-->  Local history  --push-->
 
 | Gitot action | Command | What it does |
 |---|---|---|
-| Status refresh | `git status --porcelain=v2 --untracked-files=all --no-renames` (with `--no-optional-locks`) | Lists changed, staged and untracked files (machine-readable format). The flag keeps the refresh from taking index.lock |
+| Initialize repository (no `.git` yet) | `git init -b main` | Creates the repository with a local `main` branch (Git 2.28+). |
+| Add the remote (first Push) | `git remote add origin <url>` | Registers the GitHub repository as `origin`; the push that follows sets the upstream. |
+| Status refresh | `git status --porcelain=v2 --untracked-files=all --no-renames` (with `--no-optional-locks`) | Lists changed, staged and untracked files (machine-readable format). The flag keeps the refresh from taking index.lock. |
 | Stage | `git add -- <files>` | Moves changes into the index. |
-| Unstage | `git restore --staged -- <files>` | Removes files from the index. Your edits are kept. |
-| Unstage All | `git restore --staged .` | Same, for everything. |
+| Unstage | `git reset -q -- <files>` | Removes files from the index. Your edits are kept. Also works before the first commit (`git restore --staged` needs one). |
+| Unstage All | `git reset -q` | Same, for everything. |
 | Commit | `git commit -m "<message>"` | Saves the index as a commit. |
 | Amend | `git commit --amend --no-edit` (or `-m "<new message>"`) | Rewrites the **last** commit. Safe only if it is not pushed yet. |
 | Fetch | `git fetch origin` | Downloads remote changes, does not touch your files. |
