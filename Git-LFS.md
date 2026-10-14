@@ -27,6 +27,7 @@ Needs `git-lfs`. Without it, or before `git lfs install`, a setup guide shows th
 
 ## Rules
 - Godot text formats (`gd gdshader gdshaderinc gdextension tscn tres import uid godot cfg`) **cannot be tracked**: they must stay diffable and mergeable.
+- Catch-all patterns (`*`, `**`, `*.*`, `/`) are **refused**: they would put every file in LFS. Use an extension such as `*.png`.
 - Patterns are read from the **root** `.gitattributes` only. Commit it for rules to take effect.
 - Tracking only affects files committed *after* the rule exists. Use `git lfs migrate` from a terminal for existing blobs.
 
