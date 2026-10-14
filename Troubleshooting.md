@@ -4,7 +4,6 @@
 | Symptom | Cause / fix |
 |---|---|
 | Gitot disables itself at startup (`[Gitot Fatal]` line) | `git` not found on `PATH`. Install Git and restart the editor. |
-| Console shows `[Gitot Fatal] Dock disabled: GitEngine was never injected` | The plugin failed to start, e.g. a script error (see Godot's Errors panel). Fix it, then close and reopen the editor. |
 | Push/pull hangs then is killed | Waiting on a credential prompt. See [[Credentials and GitHub Token]]. Large asset transfers: raise `network_timeout_sec`. |
 | LFS panel shows a setup guide | `git-lfs` missing or `git lfs install` not run. Follow the guide's button. See [[Git LFS]]. |
 | Issues tab missing | Disabled in [[Settings]] (`github_issues_enabled`). |
@@ -12,6 +11,7 @@
 | Dock shows "No git repository in this project folder." | The folder has no `.git`. Press **Initialize repository**. If a `.git` exists but git rejects it (broken repo, "dubious ownership"), no init is offered and the panels show git's own error. |
 | Branches list is empty right after **Initialize repository** | Normal: git lists no branch until the first commit. The status line already shows `main`. Commit once. |
 | "Could not initialize a git repository" | Git older than 2.28 (no `git init -b`) or a read-only project folder. |
+| A network command logs "Refused: ... unsafe for the shell." | Push, pull and fetch pass through a shell, so a branch / tag name must use only `A-Za-z0-9._/@+:-`, and the project folder path must not contain `"` or `%` (Windows), or `"`, `$`, backtick, `\` (Linux / macOS). Nothing was run. Rename it or move the project. |
 | Push asks for a URL, then "Could not add the remote 'origin'" | The URL is not `https://`, `ssh://` or `git@host:path`, has `user:token@` in it, or an `origin` already exists (`git remote -v`). |
 | `owner/repo` in the status line is not a link | By design when origin is `http://`, has `user:token@` or a port, uses an ssh user other than `git`, or is a local path. Use `https://host/owner/repo`, `git@host:owner/repo` or `ssh://git@host/owner/repo`. |
 | Branch switch, restore or create fails with "not a git command" | Git older than 2.32 (no switch/restore). Update Git. |
