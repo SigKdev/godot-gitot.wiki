@@ -3,7 +3,9 @@
 How each feature works internally. For usage, see the feature pages ([[Commit and Sync]], [[Branches]], [[Stash Manager]], [[Diff Viewer and Gutter]], [[Git LFS]], [[Issues Tracker]]). Structure: [[Architecture]].
 
 - **Failsafe Startup:** verifies `git` is available before initializing; disables cleanly with a clear error
-  if not.
+  if not. That `git --version` is the only git call that blocks the main thread (it reads no repository, remote
+  or credential helper; `OS.execute()` has no timeout). Everything else, including the LFS version shown in the
+  startup log, comes from async commands.
 
 - **Async Execution:** all process execution lives in `GitRunner`. Local commands run with `OS.execute()`
   (argument array, no shell) on a worker thread; writes, push and pull take the write lock (Commit shows "Working..." meanwhile), reads and the other network commands always run.
@@ -41,7 +43,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   A failed pop (conflict) refreshes nothing and logs the raw output.
 
 - **Local Branch Management:** Foldable `Tree` (name, sync, updated) built from `git branch -a`
-  (`GitEngine.BRANCH_LIST_FORMAT`, `\x1f`-delimited, parsed by `GitBranchParser`). Sync uses
+  (`GitBranchParser.FORMAT`, `\x1f`-delimited, parsed by `GitBranchParser`). Sync uses
   `%(upstream:trackshort)` (`↑` ahead, `↓` behind, `↑↓` diverged, `✓` in sync), which is locale-independent.
   A button row (defined in the scene) under the title: Fetch, `+`, Delete, Delete on origin. The current
   branch's sync status (symbol + counts from `rev-list`, never git's localized text) is a label in the title
@@ -67,8 +69,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
 
 - **Repo Status Panel:** Show `owner/repo · branch (local/remote) · ↑ahead ↓behind`. Reads GitotRepoState,
   so it updates live. `owner/repo` is a `[url]` link in the `RichTextLabel`: the click opens
-  `GitotRepoState.repo_url` (built by `GitEngine.web_url()`, `""` = plain text), never an address read from the text. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
-  console on actual change, not on redundant refreshes (e.g. focus-in polling).
+  `GitotRepoState.repo_url` (built by `GitRemote.web_url()`, `""` = plain text), never an address read from the text. Detached HEAD shown in red in place of a branch name. Ahead/behind only logs to
+  console on actual change, not on redundant refreshes (e.g. focus-in polling) and not for the first read at startup.
 
 - **Commit History:** `git log` parsed via `\x1f`- delimited format string. Count-filtered dropdown (10/20/30,
   default reflects last selection). Relative date shown in-list, exact short date (`YYYY-MM-DD HH-MM`) on date
@@ -79,7 +81,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
 - **Color Diff Gutter:** Modified and added lines are marked directly in the script editor's gutter, computed
   from `git diff -U0` against `HEAD`. Updates automatically on save (where Godot's save signal fires
   reliably), on Godot editor focus, and a manual fallback refresh diff gutter button. Clicking a marked line
-  gutter opens the bottom-dock diff viewer, jumped to that line.
+  gutter opens the bottom-dock diff viewer, jumped to that line. On plugin exit `teardown()` hides the gutter and
+  clears its markers in the open editors (it is not removed: `CodeEdit.remove_gutter()` raised an index error in 4.7).
 
 - **Diff Viewer Panel:** Separate `git diff -U3` against `HEAD`, decoupled from the gutter's own `-U0` diff
   (no shared parser state, no regression risk to the gutter). Renders, as a read-only `CodeEdit`:
@@ -120,14 +123,14 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
     run `git lfs track|untrack`; the **Patterns** menu tracks a preset in one click (Textures, Art source, 3D,
     Audio, Video, Fonts, Godot binary). Godot text formats
     (`gd gdshader gdshaderinc gdextension tscn tres import uid godot cfg`) are refused, they must stay
-    diffable and mergeable in Git.
+    diffable and mergeable in Git. So are catch-all patterns (`*`, `**`, `*.*`, `/`): they would put every file in LFS.
   - **Download:** `git lfs pull` (fetch + checkout) is the repair path for missing or pointer files; it never
     overwrites modified files. Runs as a network command (`network_timeout_sec`), then rescans the filesystem.
     **Prune:** `git lfs prune` behind a confirmation; git-lfs never removes objects that are not pushed.
   - **Size Guard:** a file is exempt only if LFS is `READY` and an LFS rule without `/` matches its file name
     (`String.match()`, case-sensitive). Any doubt keeps the guard on.
   - LFS state is detected asynchronously at startup (two quick git calls), so the Size Guard exemption
-    and the Track-with-LFS button work immediately.
+    and the Track-with-LFS button work immediately. The same first call supplies `GitLfs.version`, logged once.
 
 - **Large-file Guard:** Size configurable in settings, _0 to disable_. Exempts LFS-tracked files (see *Git
   LFS* above).
@@ -144,15 +147,16 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   re-prompts for a new one. The header counts open / `Bug` / `High` priority issues from the parsed entries
   (`GithubIssueParser.count_where()`), no extra request.
 
-- **Gitot Settings Panel:** Add Settings (user://gitot_settings.cfg), large_file_mb, network_timeout_sec,
-  max_stashes, status_letters, confirm_push, confirm_create_branch, auto_refresh_on_focus, github_issues_enabled.
+- **Gitot Settings Panel:** settings in `user://gitot_settings.cfg`, every key a `GitotSettings.KEY_*` constant:
+  large_file_mb, network_timeout_sec, max_stashes, status_letters, confirm_push, confirm_create_branch,
+  confirm_amend, auto_refresh_on_focus, github_issues_enabled, lfs_note_visible, echo_to_output (see [[Settings]]).
 
 - **Status Signs:** every Staged/Unstaged row and the FileSystem dock tooltip show a file's git status from one
   table, `GitotStatusTree.STATUS_VISUALS` (per `GitStatusParser.FileStatus`: letter, editor icon, color, tooltip
   text). `GitStatusParser.parse()` reads the porcelain v2 `XY` pair: `X` is the staged side, `Y` the unstaged
   side. `?` is `UNTRACKED` and `u` is `CONFLICT` (both unstaged only). Letters: `U` untracked, `A` added, `M`
   modified (also type change), `D` deleted, `C` conflict. `U` means untracked here (git's own `U` is
-  "unmerged"). `STATUS_ARGS` uses `--no-renames`, so a rename is a `D` plus an `A`.
+  "unmerged"). `GitStatusParser.ARGS` uses `--no-renames`, so a rename is a `D` plus an `A`.
   - **Lists:** each `Tree` has one column, so hover and selection cover the whole row.
     `_apply_status_visuals()` sets the cell. Letter mode writes `M  path`. Icon mode keeps the plain path and a
     tinted icon (`GitotUi.get_icon()` + `set_icon_modulate()`). The cell color is the status color, and a tree
@@ -174,7 +178,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   the repository root. At startup `git rev-parse --show-prefix` is checked and a non-empty prefix logs a warning.
 
 - **Gitot Logger:** Output routed through `GitotLogger` (Styled with Godot's own console font), so they can be
-  filter out of Godot output log with the "standard output message" filter. The console's **Info** menu runs
+  filter out of Godot output log with the "standard output message" filter. Labels and colors come from one
+  `STYLES` table, and `[` is escaped in every message (a path like `Level[1].tscn` is not read as BBCode). The console's **Info** menu runs
   `git reflog -n 20` (`GitEngine.REFLOG_COUNT`) or `git count-objects -vH` and prints the raw output; Copy log
   copies the console as plain text, Clear log empties it (and its history).
 
@@ -188,6 +193,8 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
   command is pre-handled elsewhere). A caller that needs only its own answer passes `on_done(exit_code,
   output, ...bound args)`: it runs after the broadcast and is skipped if its target was freed. Latest-wins
   consumers (`GitotCommitLogDiff`) keep one request in flight and bind the `(hash, path)` they asked for.
+  Reads that repaint the UI (`LATEST_WINS_COMMANDS`: status, log, branches, stash list, ahead/behind) are stamped:
+  a slower, older answer is not broadcast, so it cannot overwrite a newer one (its `on_done` still runs).
 
 - **Refresh cost:** the editor-focus refresh (`auto_refresh_on_focus`) is skipped when the last full
   refresh is under 3 s old (`FOCUS_REFRESH_COOLDOWN_MSEC`); Refresh and post-command refreshes never wait.
@@ -196,4 +203,7 @@ How each feature works internally. For usage, see the feature pages ([[Commit an
 
 - **Shell safety:** `run_network()` builds a shell string, so every argument must match
   `GitRunner.SHELL_SAFE_PATTERN` (`[A-Za-z0-9._/@+:-]`), otherwise nothing runs. Tag names are checked up
-  front (`create_tag`) so a tag that could not be pushed is never created.
+  front (`create_tag`) so a tag that could not be pushed is never created. The project root and the log
+  file sit inside double quotes, where spaces are harmless, so they are checked for the few characters that
+  still act there (`%` on Windows; `$`, backtick and `\` on Linux / macOS; `"` on both) and refused the same way.
+  The exit status is a marker the shell appends to the log; only a marker that ends the log counts.
